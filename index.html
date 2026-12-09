@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presidency University Campus Navigator — DSA Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FAFAFA;
+      color: #111827;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    @keyframes subtleFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+    .optimal-edge-flow {
+      stroke-dasharray: 6 4;
+      animation: subtleFlow 0.9s linear infinite;
+    }
+    .edge-hit-area {
+      cursor: pointer;
+    }
+    .edge-hit-area:hover + .edge-visible {
+      stroke-width: 3;
+      stroke: #6B7280;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Minimal Header -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-30">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"></span>
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-gray-900 truncate">
+          Presidency University Campus Navigator
+        </h1>
+        <span class="hidden sm:inline-block text-xs text-gray-400 font-mono">Dijkstra • V=10, E=16</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnViewCCode" class="px-3 py-1.5 rounded-lg bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs font-medium transition">
+          C Code
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Clean 65% / 35% Two-Column Split Workspace -->
+  <main class="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row gap-5">
+
+    <!-- Left/Main Area (~65%): Spacious Interactive SVG Graph Canvas -->
+    <section class="w-full lg:w-[65%] flex flex-col bg-white border border-gray-200 rounded-xl overflow-hidden">
+      <!-- Graph Toolbar / Minimal Legend -->
+      <div class="px-4 py-3 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <span class="text-xs text-gray-500">
+          Click any walkway edge to block or reopen (<code class="text-gray-700">INF</code>)
+        </span>
+        <div class="flex flex-wrap items-center gap-4 text-xs text-gray-600">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-white border border-gray-400 inline-block"></span> Landmark
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-50 border-2 border-blue-600 inline-block"></span> Shortest Path
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-3.5 border-t border-dashed border-rose-500 inline-block"></span> Blocked (INF)
+          </span>
+        </div>
+      </div>
+
+      <!-- Spacious SVG Canvas -->
+      <div class="flex-1 flex items-center justify-center p-2 sm:p-4 bg-[#FAFAFA]">
+        <svg id="campusSvg" viewBox="0 0 980 500" class="w-full h-auto max-h-[620px] block select-none">
+          <g id="edgesLayer"></g>
+          <g id="nodesLayer"></g>
+        </svg>
+      </div>
+
+      <!-- Subtle Status Caption Bar -->
+      <div class="px-4 py-2.5 border-t border-gray-200 bg-white flex items-center justify-between gap-3 text-xs">
+        <span id="statusMessage" class="text-gray-600 truncate">Ready.</span>
+        <span class="font-mono text-gray-400 shrink-0">Shortest Path Ready</span>
+      </div>
+    </section>
+
+    <!-- Right Sidebar (~35%): Compact Control & State Panel -->
+    <aside class="w-full lg:w-[35%] flex flex-col gap-4">
+
+      <!-- Controls Card -->
+      <div class="bg-white border border-gray-200 rounded-xl p-4 space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="sourceSelect" class="block text-[11px] font-medium text-gray-500 mb-1">Source</label>
+            <select id="sourceSelect" class="w-full bg-white border border-gray-200 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:border-blue-500 transition"></select>
+          </div>
+          <div>
+            <label for="destSelect" class="block text-[11px] font-medium text-gray-500 mb-1">Destination</label>
+            <select id="destSelect" class="w-full bg-white border border-gray-200 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:border-blue-500 transition"></select>
+          </div>
+        </div>
+
+        <div>
+          <label for="crowdSelect" class="block text-[11px] font-medium text-gray-500 mb-1">Campus Crowd Level</label>
+          <select id="crowdSelect" class="w-full bg-white border border-gray-200 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:border-blue-500 transition">
+            <option value="1">1 — Normal (1.0×)</option>
+            <option value="2">2 — Moderate (1.25×)</option>
+            <option value="3">3 — Peak Rush (1.5×)</option>
+          </select>
+        </div>
+
+        <!-- Primary & Secondary Action Buttons -->
+        <div class="grid grid-cols-3 gap-2 pt-0.5">
+          <button id="btnFindPath" class="col-span-2 py-2 px-3 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-medium transition">
+            Find Shortest Path
+          </button>
+          <button id="btnResetBlocked" class="py-2 px-2.5 rounded-lg bg-white hover:bg-rose-50 text-gray-700 hover:text-rose-700 border border-gray-200 hover:border-rose-200 text-xs font-medium transition" title="Reopen all closed edges">
+            Reset Paths
+          </button>
+        </div>
+      </div>
+
+      <!-- Clean Summary Strip -->
+      <div class="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+        <div class="grid grid-cols-2 divide-x divide-gray-200">
+          <div class="pr-3">
+            <div class="text-[11px] text-gray-500">Shortest Distance</div>
+            <div id="metricDistance" class="text-lg font-semibold font-mono text-gray-900 mt-0.5">—</div>
+          </div>
+          <div class="pl-3">
+            <div class="text-[11px] text-gray-500">Est. Walking Time</div>
+            <div id="metricTime" class="text-lg font-semibold font-mono text-gray-900 mt-0.5">—</div>
+          </div>
+        </div>
+
+        <div class="pt-2.5 border-t border-gray-100">
+          <div class="text-[11px] text-gray-500 mb-1">Optimal Path</div>
+          <div id="routePathContainer" class="text-xs font-mono text-gray-800 leading-relaxed break-words">
+            —
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Dijkstra State Table -->
+      <div class="bg-white border border-gray-200 rounded-xl overflow-hidden flex-1">
+        <div class="px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
+          <span class="text-xs font-semibold text-gray-800">Dijkstra State Table</span>
+          <span class="text-[11px] font-mono text-gray-400">O(V²)</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-gray-200 text-[11px] text-gray-500 bg-[#FAFAFA]">
+                <th class="py-2 px-3 font-medium">Node</th>
+                <th class="py-2 px-2 font-medium">Name</th>
+                <th class="py-2 px-2 font-medium text-right">Shortest Dist</th>
+                <th class="py-2 px-3 font-medium text-right">Parent</th>
+              </tr>
+            </thead>
+            <tbody id="dijkstraTableBody" class="divide-y divide-gray-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- Minimal Modal: Equivalent C Source Code -->
+  <div id="cCodeModal" class="fixed inset-0 z-50 hidden bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white border border-gray-200 rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+        <span class="text-xs font-semibold font-mono text-gray-800">presidency_nav.c</span>
+        <div class="flex items-center gap-2">
+          <button id="btnCopyCCode" class="px-2.5 py-1 rounded-md bg-gray-900 hover:bg-gray-800 text-white text-xs font-medium transition">
+            Copy
+          </button>
+          <button id="btnCloseModal" class="px-2.5 py-1 rounded-md bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 text-xs font-medium transition">
+            Close
+          </button>
+        </div>
+      </div>
+      <div class="p-4 overflow-y-auto bg-[#FAFAFA] text-xs leading-relaxed">
+<pre id="cCodeBlock" class="text-gray-800 font-mono whitespace-pre overflow-x-auto">// Dijkstra's Shortest Path &amp; Dynamic Rerouting in C (Presidency University)
+#define V 10
+#define INF 999999
+
+// 0: Main Gate, 1: Fountain, 2: Block A, 3: Block B, 4: Block C,
+// 5: Block D, 6: Block E, 7: Block F, 8: DSA, 9: Auditorium
+int activeGraph[V][V]; // Set activeGraph[u][v] = INF when a pathway is blocked
+
+int minDistance(int dist[], bool visited[]) {
+    int min = INF, min_index = -1;
+    for (int v = 0; v &lt; V; v++) {
+        if (!visited[v] &amp;&amp; dist[v] &lt;= min) {
+            min = dist[v];
+            min_index = v;
+        }
+    }
+    return min_index;
+}
+
+void dijkstra(int src, int dest, int crowdLevel) {
+    int dist[V], parent[V];
+    bool visited[V];
+
+    for (int i = 0; i &lt; V; i++) {
+        dist[i] = INF;
+        visited[i] = false;
+        parent[i] = -1;
+    }
+    dist[src] = 0;
+
+    for (int count = 0; count &lt; V - 1; count++) {
+        int u = minDistance(dist, visited);
+        if (u == -1) break;
+        visited[u] = true;
+
+        for (int v = 0; v &lt; V; v++) {
+            if (!visited[v] &amp;&amp; activeGraph[u][v] != INF &amp;&amp;
+                dist[u] != INF &amp;&amp; dist[u] + activeGraph[u][v] &lt; dist[v]) {
+                dist[v] = dist[u] + activeGraph[u][v];
+                parent[v] = u;
+            }
+        }
+    }
+
+    // Walking Time Prediction (Base Speed = 1.35 m/s)
+    double multiplier = (crowdLevel == 2) ? 1.25 : (crowdLevel == 3 ? 1.50 : 1.0);
+    double estSeconds = (dist[dest] / 1.35) * multiplier;
+}</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CAMPUS GRAPH DATA (Presidency University, Bengaluru — V=10, E=16)
+    // =========================================================================
+    const INF = 999999;
+
+    // Clean hexagonal/diamond cross-connected layout with non-overlapping labels
+    const NODES = [
+      { id: 0, name: "Main Gate",  x: 85,  y: 250, labelPos: "bottom" },
+      { id: 1, name: "Fountain",   x: 230, y: 115, labelPos: "top" },
+      { id: 2, name: "Block A",    x: 230, y: 385, labelPos: "bottom" },
+      { id: 3, name: "Block B",    x: 410, y: 95,  labelPos: "top" },
+      { id: 4, name: "Block C",    x: 410, y: 405, labelPos: "bottom" },
+      { id: 5, name: "Block D",    x: 605, y: 95,  labelPos: "top" },
+      { id: 6, name: "Block E",    x: 605, y: 405, labelPos: "bottom" },
+      { id: 7, name: "Block F",    x: 765, y: 145, labelPos: "top" },
+      { id: 8, name: "DSA",        x: 490, y: 250, labelPos: "bottom" },
+      { id: 9, name: "Auditorium", x: 895, y: 250, labelPos: "bottom" }
+    ];
+
+    const BASE_EDGES = [
+      { u: 0, v: 1, weight: 65 },
+      { u: 0, v: 2, weight: 75 },
+      { u: 1, v: 3, weight: 90 },
+      { u: 1, v: 4, weight: 120 },
+      { u: 2, v: 4, weight: 70 },
+      { u: 2, v: 8, weight: 110 },
+      { u: 3, v: 8, weight: 85 },
+      { u: 3, v: 5, weight: 95 },
+      { u: 4, v: 8, weight: 60 },
+      { u: 4, v: 6, weight: 80 },
+      { u: 8, v: 5, weight: 75 },
+      { u: 8, v: 6, weight: 70 },
+      { u: 5, v: 6, weight: 130 },
+      { u: 5, v: 7, weight: 65 },
+      { u: 6, v: 9, weight: 115 },
+      { u: 7, v: 9, weight: 55 }
+    ];
+
+    const blockedEdges = new Set();
+
+    // DOM References
+    const sourceSelect = document.getElementById("sourceSelect");
+    const destSelect = document.getElementById("destSelect");
+    const crowdSelect = document.getElementById("crowdSelect");
+    const edgesLayer = document.getElementById("edgesLayer");
+    const nodesLayer = document.getElementById("nodesLayer");
+    const dijkstraTableBody = document.getElementById("dijkstraTableBody");
+    const statusMessage = document.getElementById("statusMessage");
+    const metricDistance = document.getElementById("metricDistance");
+    const metricTime = document.getElementById("metricTime");
+    const routePathContainer = document.getElementById("routePathContainer");
+
+    // =========================================================================
+    // 2. INITIALIZATION
+    // =========================================================================
+    function initDropdowns() {
+      NODES.forEach((node) => {
+        const opt1 = document.createElement("option");
+        opt1.value = node.id;
+        opt1.textContent = `[${node.id}] ${node.name}`;
+        sourceSelect.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = node.id;
+        opt2.textContent = `[${node.id}] ${node.name}`;
+        destSelect.appendChild(opt2);
+      });
+
+      sourceSelect.value = "0"; // Main Gate
+      destSelect.value = "9";   // Auditorium
+    }
+
+    function edgeKey(u, v) {
+      return u < v ? `${u}-${v}` : `${v}-${u}`;
+    }
+
+    // =========================================================================
+    // 3. COMPLETE DIJKSTRA SHORTEST PATH COMPUTATION
+    // =========================================================================
+    function runDijkstra(src, dest) {
+      const V = NODES.length;
+      const dist = Array(V).fill(INF);
+      const visited = Array(V).fill(false);
+      const parent = Array(V).fill(-1);
+
+      const adj = Array.from({ length: V }, () => Array(V).fill(INF));
+      for (let i = 0; i < V; i++) adj[i][i] = 0;
+      BASE_EDGES.forEach(({ u, v, weight }) => {
+        if (!blockedEdges.has(edgeKey(u, v))) {
+          adj[u][v] = weight;
+          adj[v][u] = weight;
+        }
+      });
+
+      dist[src] = 0;
+
+      for (let count = 0; count < V; count++) {
+        let u = -1;
+        let minVal = INF;
+        for (let i = 0; i < V; i++) {
+          if (!visited[i] && dist[i] < minVal) {
+            minVal = dist[i];
+            u = i;
+          }
+        }
+
+        if (u === -1) break;
+        visited[u] = true;
+
+        for (let v = 0; v < V; v++) {
+          if (!visited[v] && adj[u][v] !== INF && dist[u] + adj[u][v] < dist[v]) {
+            dist[v] = dist[u] + adj[u][v];
+            parent[v] = u;
+          }
+        }
+      }
+
+      const pathNodes = [];
+      const pathEdges = new Set();
+      if (dist[dest] !== INF) {
+        let curr = dest;
+        while (curr !== -1) {
+          pathNodes.unshift(curr);
+          if (parent[curr] !== -1) {
+            pathEdges.add(edgeKey(curr, parent[curr]));
+          }
+          curr = parent[curr];
+        }
+      }
+
+      return {
+        dist,
+        visited,
+        parent,
+        optimalPathNodes: pathNodes,
+        optimalPathEdges: pathEdges
+      };
+    }
+
+    // =========================================================================
+    // 4. CLEAN SVG & UI RENDERER
+    // =========================================================================
+    function computeAndRender() {
+      const src = parseInt(sourceSelect.value, 10);
+      const dest = parseInt(destSelect.value, 10);
+      const result = runDijkstra(src, dest);
+
+      // 1. Render Edges
+      edgesLayer.innerHTML = "";
+      BASE_EDGES.forEach(({ u, v, weight }) => {
+        const n1 = NODES[u];
+        const n2 = NODES[v];
+        const key = edgeKey(u, v);
+        const isBlocked = blockedEdges.has(key);
+        const isOptimal = result.optimalPathEdges.has(key);
+
+        let strokeColor = "#D1D5DB";
+        let strokeWidth = 1.5;
+        let dashArray = "";
+        let extraClass = "edge-visible transition-colors duration-150";
+
+        if (isBlocked) {
+          strokeColor = "#F43F5E";
+          strokeWidth = 1.5;
+          dashArray = "5 4";
+        } else if (isOptimal) {
+          strokeColor = "#2563EB";
+          strokeWidth = 3;
+          extraClass += " optimal-edge-flow";
+        }
+
+        const hitLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        hitLine.setAttribute("x1", n1.x);
+        hitLine.setAttribute("y1", n1.y);
+        hitLine.setAttribute("x2", n2.x);
+        hitLine.setAttribute("y2", n2.y);
+        hitLine.setAttribute("stroke", "transparent");
+        hitLine.setAttribute("stroke-width", "18");
+        hitLine.classList.add("edge-hit-area");
+        hitLine.addEventListener("click", () => toggleEdgeBlock(u, v));
+
+        const visibleLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        visibleLine.setAttribute("x1", n1.x);
+        visibleLine.setAttribute("y1", n1.y);
+        visibleLine.setAttribute("x2", n2.x);
+        visibleLine.setAttribute("y2", n2.y);
+        visibleLine.setAttribute("stroke", strokeColor);
+        visibleLine.setAttribute("stroke-width", strokeWidth);
+        if (dashArray) visibleLine.setAttribute("stroke-dasharray", dashArray);
+        visibleLine.setAttribute("class", extraClass);
+        visibleLine.style.pointerEvents = "none";
+
+        edgesLayer.appendChild(hitLine);
+        edgesLayer.appendChild(visibleLine);
+
+        // Centered White-Pill Distance Label
+        const midX = (n1.x + n2.x) / 2;
+        const midY = (n1.y + n2.y) / 2;
+
+        const pillGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        pillGroup.style.cursor = "pointer";
+        pillGroup.addEventListener("click", () => toggleEdgeBlock(u, v));
+
+        const labelText = isBlocked ? "INF" : `${weight}m`;
+        const pillW = isBlocked ? 34 : 38;
+        const pillH = 18;
+
+        const pillRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        pillRect.setAttribute("x", midX - pillW / 2);
+        pillRect.setAttribute("y", midY - pillH / 2);
+        pillRect.setAttribute("width", pillW);
+        pillRect.setAttribute("height", pillH);
+        pillRect.setAttribute("rx", 9);
+        pillRect.setAttribute("fill", isBlocked ? "#FFF1F2" : isOptimal ? "#EFF6FF" : "#FFFFFF");
+        pillRect.setAttribute("stroke", isBlocked ? "#FECDD3" : isOptimal ? "#93C5FD" : "#E5E7EB");
+        pillRect.setAttribute("stroke-width", "1");
+
+        const pillTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        pillTxt.setAttribute("x", midX);
+        pillTxt.setAttribute("y", midY + 3.5);
+        pillTxt.setAttribute("text-anchor", "middle");
+        pillTxt.setAttribute("font-size", "10");
+        pillTxt.setAttribute("font-weight", "500");
+        pillTxt.setAttribute("font-family", "JetBrains Mono, monospace");
+        pillTxt.setAttribute("fill", isBlocked ? "#E11D48" : isOptimal ? "#1D4ED8" : "#4B5563");
+        pillTxt.textContent = labelText;
+
+        pillGroup.appendChild(pillRect);
+        pillGroup.appendChild(pillTxt);
+        edgesLayer.appendChild(pillGroup);
+      });
+
+      // 2. Render Circular Nodes (Radius 22px)
+      nodesLayer.innerHTML = "";
+      NODES.forEach((node) => {
+        const isSource = node.id === src;
+        const isDest = node.id === dest;
+        const isOptimalNode = result.optimalPathNodes.includes(node.id);
+
+        let fill = "#FFFFFF";
+        let stroke = "#94A3B8";
+        let strokeWidth = 1.5;
+        let textColor = "#111827";
+
+        if (isOptimalNode) {
+          fill = "#EFF6FF";
+          stroke = "#2563EB";
+          strokeWidth = 2.5;
+          textColor = "#1D4ED8";
+        }
+
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("transform", `translate(${node.x}, ${node.y})`);
+
+        // Outer ring & role badge for Source / Destination
+        if (isSource || isDest) {
+          const ring = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          ring.setAttribute("r", 26.5);
+          ring.setAttribute("fill", "none");
+          ring.setAttribute("stroke", "#2563EB");
+          ring.setAttribute("stroke-width", "1.4");
+          ring.setAttribute("stroke-dasharray", isSource ? "" : "3 2");
+          g.appendChild(ring);
+        }
+
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("r", 22);
+        circle.setAttribute("fill", fill);
+        circle.setAttribute("stroke", stroke);
+        circle.setAttribute("stroke-width", strokeWidth);
+        g.appendChild(circle);
+
+        const idText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        idText.setAttribute("y", 4.5);
+        idText.setAttribute("text-anchor", "middle");
+        idText.setAttribute("fill", textColor);
+        idText.setAttribute("font-size", "13");
+        idText.setAttribute("font-weight", "600");
+        idText.setAttribute("font-family", "JetBrains Mono, monospace");
+        idText.textContent = node.id;
+        g.appendChild(idText);
+
+        const roleTag = isSource ? " (SRC)" : isDest ? " (DEST)" : "";
+        const labelY = node.labelPos === "top" ? -33 : 39;
+        const nameText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        nameText.setAttribute("y", labelY);
+        nameText.setAttribute("text-anchor", "middle");
+        nameText.setAttribute("fill", isOptimalNode ? "#1D4ED8" : "#374151");
+        nameText.setAttribute("font-size", "11.5");
+        nameText.setAttribute("font-weight", isOptimalNode || isSource || isDest ? "600" : "500");
+        nameText.textContent = `${node.name}${roleTag}`;
+        g.appendChild(nameText);
+
+        nodesLayer.appendChild(g);
+      });
+
+      // 3. Render Final Dijkstra State Table
+      dijkstraTableBody.innerHTML = "";
+      NODES.forEach((node) => {
+        const isOptimal = result.optimalPathNodes.includes(node.id);
+        const d = result.dist[node.id];
+        const p = result.parent[node.id];
+
+        const tr = document.createElement("tr");
+        tr.className = isOptimal ? "bg-blue-50/70 text-gray-900" : "text-gray-700";
+
+        const distText = d === INF ? "INF" : `${d} m`;
+        const parentText = p === -1 ? "—" : `[${p}] ${NODES[p].name}`;
+
+        tr.innerHTML = `
+          <td class="py-1.5 px-3 font-mono font-medium text-gray-500">[${node.id}]</td>
+          <td class="py-1.5 px-2 font-medium">${node.name}</td>
+          <td class="py-1.5 px-2 text-right font-mono font-medium ${d === INF ? "text-rose-500" : "text-gray-900"}">
+            ${distText}
+          </td>
+          <td class="py-1.5 px-3 text-right font-mono text-[11px] text-gray-500">
+            ${parentText}
+          </td>
+        `;
+        dijkstraTableBody.appendChild(tr);
+      });
+
+      // 4. Update Summary Card & Status Bar
+      const crowdLevel = parseInt(crowdSelect.value, 10);
+      const multiplier = crowdLevel === 2 ? 1.25 : crowdLevel === 3 ? 1.50 : 1.0;
+      const finalDist = result.dist[dest];
+
+      if (finalDist === INF) {
+        metricDistance.textContent = "INF";
+        metricTime.textContent = "—";
+        routePathContainer.textContent = `No open path between ${NODES[src].name} and ${NODES[dest].name}.`;
+        statusMessage.textContent = `Destination ${NODES[dest].name} is unreachable with current blocked walkways.`;
+      } else {
+        metricDistance.textContent = `${finalDist} m`;
+        const totalSeconds = (finalDist / 1.35) * multiplier;
+        const mins = Math.floor(totalSeconds / 60);
+        const secs = Math.round(totalSeconds % 60);
+        metricTime.textContent = `${mins} min ${secs} sec`;
+
+        const pathText = result.optimalPathNodes.map((id) => NODES[id].name).join(" → ");
+        routePathContainer.textContent = pathText;
+        statusMessage.textContent = `Optimal route: ${NODES[src].name} to ${NODES[dest].name} (${finalDist} m).`;
+      }
+    }
+
+    function toggleEdgeBlock(u, v) {
+      const key = edgeKey(u, v);
+      if (blockedEdges.has(key)) {
+        blockedEdges.delete(key);
+      } else {
+        blockedEdges.add(key);
+      }
+      computeAndRender();
+    }
+
+    // Event Bindings
+    document.getElementById("btnFindPath").addEventListener("click", computeAndRender);
+    document.getElementById("btnResetBlocked").addEventListener("click", () => {
+      blockedEdges.clear();
+      computeAndRender();
+    });
+
+    sourceSelect.addEventListener("change", computeAndRender);
+    destSelect.addEventListener("change", computeAndRender);
+    crowdSelect.addEventListener("change", computeAndRender);
+
+    // C Code Modal
+    const cCodeModal = document.getElementById("cCodeModal");
+    document.getElementById("btnViewCCode").addEventListener("click", () => {
+      cCodeModal.classList.remove("hidden");
+    });
+    document.getElementById("btnCloseModal").addEventListener("click", () => {
+      cCodeModal.classList.add("hidden");
+    });
+    cCodeModal.addEventListener("click", (e) => {
+      if (e.target === cCodeModal) cCodeModal.classList.add("hidden");
+    });
+
+    document.getElementById("btnCopyCCode").addEventListener("click", () => {
+      const codeText = document.getElementById("cCodeBlock").textContent;
+      const tempArea = document.createElement("textarea");
+      tempArea.value = codeText;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(tempArea);
+
+      const copyBtn = document.getElementById("btnCopyCCode");
+      copyBtn.textContent = "Copied";
+      setTimeout(() => {
+        copyBtn.textContent = "Copy";
+      }, 1500);
+    });
+
+    // Boot
+    window.addEventListener("DOMContentLoaded", () => {
+      initDropdowns();
+      computeAndRender();
+    });
+  </script>
+</body>
+</html>
